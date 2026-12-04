@@ -126,17 +126,18 @@ function formProgress(form){
 function formEligible(form){return form.rules.length>0&&form.rules.every(ruleMet)}
 function currentForm(){return FORMS.find(f=>f.name===state.evolution)||FORMS[0]}
 function setEvolution(form){
- if(!form||state.evolution===form.name)return;
- const before=state.evolution;state.evolution=form.name;state.evolutionLocked=true;state.evolutionAt=Date.now();
+ if(!form||state.evolution===form.name)return false;
+ state.evolution=form.name;state.evolutionLocked=true;state.evolutionAt=Date.now();
  if(!state.discovered.includes(form.name))state.discovered.push(form.name);
  save();el.formBadge.classList.remove('evolving');void el.formBadge.offsetWidth;el.formBadge.classList.add('evolving');
  el.introFlash.classList.add('on');setTimeout(()=>el.introFlash.classList.remove('on'),500);
- say('✨ 진화! '+before+'에서 '+form.name+'(으)로 진화했어요!');
+ return true;
 }
 function evolve(){
  const perfect=FORMS[FORMS.length-1];
- if(state.evolutionLocked){if(state.evolution!=='완벽 춘식이'&&formEligible(perfect))setEvolution(perfect);return}
- for(let i=FORMS.length-1;i>0;i--){if(formEligible(FORMS[i])){setEvolution(FORMS[i]);return}}
+ if(state.evolutionLocked)return state.evolution!=='완벽 춘식이'&&formEligible(perfect)?setEvolution(perfect):false;
+ for(let i=FORMS.length-1;i>0;i--)if(formEligible(FORMS[i]))return setEvolution(FORMS[i]);
+ return false;
 }
 
 function personality(){
@@ -161,9 +162,9 @@ function act(t){
  const now=Date.now();if(now<state.sleepingUntil&&t!=='sleep'){say('Zzz... 지금은 자고 있어요.');return}
  if(t==='sleep'){state.sleepingUntil=now<state.sleepingUntil?0:now+45000;state.actionUntil=0;state.actionType='';clearInterval(foodTimer);foodTimer=null;el.foodFrames.classList.add('hidden');el.sprite.classList.remove('hidden')}
  else{state.actionUntil=now+(t==='food'||t==='pet'?1600:1100);state.actionType=t;if(t!=='food')clearInterval(foodTimer)}
- state.actions[t]=(state.actions[t]||0)+1;applyEffects(ACTION_EFFECTS[t]);evolve();save();
+ state.actions[t]=(state.actions[t]||0)+1;applyEffects(ACTION_EFFECTS[t]);const evolved=evolve();save();
  if(t==='food')startFood();render();setTimeout(render,t==='food'||t==='pet'?1650:1150);
- say(t==='sleep'?(state.sleepingUntil?'Zzz... 잘 자, 춘식이!':'춘식이가 일어났어요!'):actionReaction(t));
+ say(evolved?'✨ '+state.evolution+'로 진화했어요!':t==='sleep'?(state.sleepingUntil?'Zzz... 잘 자, 춘식이!':'춘식이가 일어났어요!'):actionReaction(t));
 }
 function useItem(id){
  if(isBoxIntro()){say('📦 춘식이가 아직 상자 안에 있어요!');return}
@@ -171,7 +172,7 @@ function useItem(id){
  if(!item||q<=0){say('아직 '+(item?item.name:'이 아이템')+'이 없어요.');return}
  if(Date.now()<state.sleepingUntil){say('Zzz... 지금은 자고 있어요.');return}
  state.items[id]=q-1;state.actionUntil=Date.now()+1600;state.actionType='food';applyEffects(item.effects);state.actions.food++;
- evolve();save();startFood();render();setTimeout(render,1650);say(item.say);
+ const evolved=evolve();save();startFood();render();setTimeout(render,1650);say(evolved?'✨ '+state.evolution+'로 진화했어요!':item.say);
 }
 
 function condition(){
